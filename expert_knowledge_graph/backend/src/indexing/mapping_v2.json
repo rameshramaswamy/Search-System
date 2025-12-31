@@ -1,0 +1,44 @@
+{
+  "settings": {
+    "index": {
+      "knn": true,
+      "knn.algo_param.ef_search": 100
+    }
+  },
+  "mappings": {
+    "properties": {
+      "expert_id": { "type": "keyword" },
+      "full_name": { "type": "text" },
+      "summary": { "type": "text" },
+      "roles": {
+        "type": "nested",
+        "properties": {
+          "company_canonical": { 
+            "properties": {
+              "id": { "type": "keyword" },
+              "name": { "type": "text" }
+            }
+          },
+          "title_normalized": { "type": "keyword" },
+          "start_date": { "type": "date" },
+          "end_date": { "type": "date" },
+          "description_bullets": {
+            "type": "nested", 
+            "properties": {
+              "text": { "type": "text" },
+              "embedding": {
+                "type": "knn_vector",
+                "dimension": 1024,
+                "method": {
+                  "name": "hnsw",
+                  "engine": "lucene",
+                  "space_type": "l2"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

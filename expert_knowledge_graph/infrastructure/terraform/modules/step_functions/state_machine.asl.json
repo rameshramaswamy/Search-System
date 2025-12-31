@@ -1,0 +1,34 @@
+{
+  "Comment": "Expert Knowledge Graph Ingestion Pipeline",
+  "StartAt": "ExtractProfile",
+  "States": {
+    "ExtractProfile": {
+      "Type": "Task",
+      "Resource": "${extract_arn}",
+      "Retry": [ { "ErrorEquals": ["Lambda.TooManyRequestsException"], "IntervalSeconds": 5, "MaxAttempts": 5, "BackoffRate": 2.0 } ],
+      "Catch": [ { "ErrorEquals": ["States.ALL"], "Next": "DLQHandler" } ],
+      "Next": "EnrichProfile"
+    },
+    "EnrichProfile": {
+      "Type": "Task",
+      "Resource": "${enrich_arn}",
+      "ResultPath": "$.enriched_profile", 
+      "Retry": [ { "ErrorEquals": ["States.ALL"], "IntervalSeconds": 1, "MaxAttempts": 3 } ],
+      "Catch": [ { "ErrorEquals": ["States.ALL"], "Next": "DLQHandler" } ],
+      "Next": "IndexProfile"
+    },
+    "IndexProfile": {
+      "Type": "Task",
+      "Resource": "${index_arn}",
+      "InputPath": "$.enriched_profile",
+      "Retry": [ { "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 3 } ],
+      "Catch": [ { "ErrorEquals": ["States.ALL"], "Next": "DLQHandler" } ],
+      "End": true
+    },
+    "DLQHandler": {
+      "Type": "Pass",
+      "Result": "This would send to SQS DLQ in a real implementation",
+      "End": true
+    }
+  }
+}

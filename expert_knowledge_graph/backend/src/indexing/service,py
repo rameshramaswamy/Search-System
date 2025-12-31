@@ -1,0 +1,40 @@
+from opensearchpy import OpenSearch, RequestsHttpConnection, AWSV4SignerAuth
+import boto3
+import json
+from backend.src.indexing.chunker import EvidenceChunker
+
+class OpenSearchIndexer:
+    def __init__(self, host: str, region: str = "us-east-1"):
+        credentials = boto3.Session().get_credentials()
+        auth = AWSV4SignerAuth(credentials, region, "es")
+        
+        self.client = OpenSearch(
+            hosts=[{'host': host, 'port': 443}],
+            http_auth=auth,
+            use_ssl=True,
+            verify_certs=True,
+            connection_class=RequestsHttpConnection
+        )
+        self.index_name = "expert-graph-v2"
+        self.chunker = EvidenceChunker()
+
+    def index_document(self, doc_id: str, data: dict):
+        self.ensure_index() # Ensures v2 mapping is applied
+        
+        # PHASE 3 ADDITION: Embed evidence before indexing
+        vectorized_data = self.chunker.process_profile(data)
+        
+        return self.client.index(
+            index=self.index_name,
+            id=doc_id,
+            body=vectorized_data,
+            refresh=True
+        )
+    
+    def ensure_index(self):
+        # Logic to load mapping_v2.json and create index if missing
+        if not self.client.indices.exists(index=self.index_name):
+            with open("backend/src/indexing/mapping_v2.json", "r") as f:
+                mapping = json.load(f)
+            self.client.indices.create(index=self.index_name, body=mapping)
+
